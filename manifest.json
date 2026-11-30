@@ -1,0 +1,11 @@
+{
+  "id": "6dc1d599-dc6e-49a7-93c4-332329baf150",
+  "name": "GTKWave",
+  "version": "0.1.0",
+  "description": "Digital waveform viewer for VCD, FST, GHW and related formats.",
+  "product": "digitalx",
+  "modules": ["waveform"],
+  "kind": "thirdparty",
+  "default_enabled": true,
+  "entry": ["python3", "run.py"]
+}

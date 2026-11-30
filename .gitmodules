@@ -1,0 +1,3 @@
+[submodule "thirdparty/gtkwave"]
+	path = thirdparty/gtkwave
+	url = https://github.com/gtkwave/gtkwave.git

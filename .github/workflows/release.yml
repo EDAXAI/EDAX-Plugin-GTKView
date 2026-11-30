@@ -1,0 +1,169 @@
+name: Build and release GTKWave plugin
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x86_64
+            runner: windows-latest
+          - target: linux-x86_64
+            runner: ubuntu-22.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: macos-arm64
+            runner: macos-14
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout plugin and GTKWave source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install Windows build dependencies
+        if: startsWith(matrix.target, 'windows-')
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-gtk3
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-glib2
+            mingw-w64-ucrt-x86_64-gobject-introspection
+            mingw-w64-ucrt-x86_64-gperf
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-desktop-file-utils
+            mingw-w64-ucrt-x86_64-diffutils
+            mingw-w64-ucrt-x86_64-python
+            flex
+            bison
+
+      - name: Install Linux build dependencies
+        if: startsWith(matrix.target, 'linux-')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gperf desktop-file-utils libgtk-3-dev libgtk-4-dev \
+            libjudy-dev libgirepository1.0-dev libjson-glib-dev flex bison meson ninja-build
+
+      - name: Install macOS build dependencies
+        if: startsWith(matrix.target, 'macos-')
+        run: |
+          brew install meson gtk+3 gtk4 gtk-mac-integration gobject-introspection \
+            shared-mime-info desktop-file-utils json-glib librsvg
+
+      - name: Configure Windows
+        if: startsWith(matrix.target, 'windows-')
+        shell: msys2 {0}
+        run: meson setup build -Djudy=disabled -Dprefix=/ucrt64
+
+      - name: Configure Linux
+        if: startsWith(matrix.target, 'linux-')
+        run: meson setup build -Djudy=disabled -Dprefix=/usr
+
+      - name: Configure macOS app bundle
+        if: startsWith(matrix.target, 'macos-')
+        run: >-
+          meson setup build
+          -Dbuild_macos_app=true -Dset_rpath=enabled -Dintrospection=false
+          --prefix="$PWD/dist/stage/GTKWave.app"
+          --datadir=Contents/Resources/share
+          --bindir=Contents/Resources/bin
+          --libdir=Contents/Resources/lib
+          --includedir=Contents/Resources/include
+          --mandir=Contents/Resources/share/man
+
+      - name: Build GTKWave on Windows
+        if: startsWith(matrix.target, 'windows-')
+        shell: msys2 {0}
+        run: meson compile -C build
+
+      - name: Build GTKWave on Unix
+        if: ${{ !startsWith(matrix.target, 'windows-') }}
+        run: meson compile -C build
+
+      - name: Test GTKWave on Windows
+        if: startsWith(matrix.target, 'windows-')
+        shell: msys2 {0}
+        run: meson test -C build --print-errorlogs
+
+      - name: Test GTKWave on Unix
+        if: ${{ !startsWith(matrix.target, 'windows-') }}
+        run: meson test -C build --print-errorlogs
+
+      - name: Install Windows bundle
+        if: startsWith(matrix.target, 'windows-')
+        shell: msys2 {0}
+        run: meson install -C build --destdir "$PWD/dist/stage"
+
+      - name: Install Linux bundle
+        if: startsWith(matrix.target, 'linux-')
+        run: DESTDIR="$PWD/dist/stage" meson install -C build
+
+      - name: Install macOS bundle
+        if: startsWith(matrix.target, 'macos-')
+        run: meson install -C build
+
+      - name: Package EDAX plugin on Windows
+        if: startsWith(matrix.target, 'windows-')
+        shell: msys2 {0}
+        env:
+          GTK_PLUGIN_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.1.0-dev' }}
+        run: |
+          python scripts/package.py --install-root "$PWD/dist/stage/ucrt64" \
+            --target "${{ matrix.target }}" --version "$GTK_PLUGIN_VERSION" --output "$PWD/dist/release"
+
+      - name: Package EDAX plugin on Unix
+        if: ${{ !startsWith(matrix.target, 'windows-') }}
+        shell: bash
+        env:
+          GTK_PLUGIN_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.1.0-dev' }}
+        run: |
+          case "${{ matrix.target }}" in
+            linux-*) root="$PWD/dist/stage/usr" ;;
+            macos-*) root="$PWD/dist/stage" ;;
+          esac
+          python3 scripts/package.py \
+            --install-root "$root" \
+            --target "${{ matrix.target }}" \
+            --version "$GTK_PLUGIN_VERSION" \
+            --output "$PWD/dist/release"
+
+      - name: Upload release asset
+        uses: actions/upload-artifact@v6
+        with:
+          name: gtkview-${{ matrix.target }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download platform packages
+        uses: actions/download-artifact@v6
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
