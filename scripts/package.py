@@ -183,13 +183,13 @@ def create_package(install_root: pathlib.Path, target: str, version: str, output
     output.mkdir(parents=True, exist_ok=True)
     archive = output / f"gtkwave-{version.removeprefix('v')}-{target}"
     if target.startswith("windows-") or target.startswith("macos-"):
-        archive = archive.with_suffix(".zip")
+        archive = pathlib.Path(f"{archive}.zip")
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
             for path in package.rglob("*"):
                 if path.is_file():
                     bundle.write(path, path.relative_to(package))
     else:
-        archive = archive.with_suffix(".tar.gz")
+        archive = pathlib.Path(f"{archive}.tar.gz")
         with tarfile.open(archive, "w:gz") as bundle:
             for path in package.rglob("*"):
                 if path.is_file():
