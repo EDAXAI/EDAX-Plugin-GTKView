@@ -18,9 +18,24 @@ def main() -> int:
     try:
         request = json.loads(request_path.read_text(encoding="utf-8"))
         parameters = request.get("parameters", {})
-        waveform = pathlib.Path(parameters["waveform_path"]).expanduser().resolve()
+        product = request["product"].lower()
+        output_directory = run_directory / "output"
+        output_directory.mkdir(parents=True, exist_ok=True)
+        waveform_output = output_directory / "waveform.vcd"
     except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
         print(f"Invalid GTKWave request: {error}", file=sys.stderr)
+        return 2
+
+    product_sources = pathlib.Path(__file__).resolve().parent / "src"
+    sys.path.insert(0, str(product_sources))
+    try:
+        if product in {"pcb", "pcbx"}:
+            from pcbx.waveform import export
+        else:
+            raise ValueError(f"Unsupported EDAX product: {product}")
+        waveform = pathlib.Path(export(request, str(waveform_output))).expanduser().resolve()
+    except (ImportError, KeyError, TypeError, ValueError, OSError) as error:
+        print(f"Cannot export waveform through the {product} Python API: {error}", file=sys.stderr)
         return 2
 
     if not waveform.is_file():

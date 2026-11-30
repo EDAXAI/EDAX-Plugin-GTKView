@@ -141,6 +141,7 @@ def create_package(install_root: pathlib.Path, target: str, version: str, output
     manifest["version"] = version.removeprefix("v")
     (package / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     shutil.copy2(ROOT / "run.py", package / "run.py")
+    shutil.copytree(ROOT / "src", package / "src")
     shutil.copy2(ROOT / "thirdparty" / "gtkwave" / "COPYING", package / "licenses" / "GTKWave-COPYING")
     shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", package / "licenses" / "THIRD_PARTY_NOTICES.md")
 

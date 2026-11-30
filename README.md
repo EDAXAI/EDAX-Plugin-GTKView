@@ -8,10 +8,13 @@ GTKWave is distributed under GPL-2.0. The upstream source and license are includ
 
 ## Install and use
 
-1. Open **Plugin Store** in EDAX DigitalX and install **GTKWave**.
-2. Run the plugin with `waveform_path` set to a VCD, FST, GHW, LXT, LXT2, or VZT file.
+The manifest currently lists PCBX (`pcb`) as the supported product. `run.py` dispatches to the PCBX source module under `src/pcbx/`, which calls the public `edax.pcb` Python API directly.
 
-The plugin launcher is `run.py`; it starts the platform-specific bundled executable. The plugin uses EDAX's plugin process and request-file contract.
+- PCBX: calls `application.schematic.export_vcd(path, history_index=...)`. Supply `ipc_port`; `history_index` selects the project's simulation history entry and defaults to `-1` (the latest entry).
+
+GTKWave opens the generated VCD using the platform-specific executable bundled with the plugin. Users do not need to install GTK or GTKWave separately.
+
+AnalogX and DigitalX integration will be added when their simulation history and public Python APIs are available.
 
 ## Build
 
