@@ -71,11 +71,11 @@ jobs:
       - name: Configure Windows
         if: startsWith(matrix.target, 'windows-')
         shell: msys2 {0}
-        run: meson setup build -Djudy=disabled -Dprefix=/ucrt64
+        run: meson setup build thirdparty/gtkwave -Djudy=disabled -Dprefix=/ucrt64
 
       - name: Configure Linux
         if: startsWith(matrix.target, 'linux-')
-        run: meson setup build -Djudy=disabled -Dprefix=/usr
+        run: meson setup build thirdparty/gtkwave -Djudy=disabled -Dprefix=/usr
 
       - name: Configure macOS app bundle
         if: startsWith(matrix.target, 'macos-')
@@ -88,6 +88,7 @@ jobs:
           --libdir=Contents/Resources/lib
           --includedir=Contents/Resources/include
           --mandir=Contents/Resources/share/man
+          thirdparty/gtkwave
 
       - name: Build GTKWave on Windows
         if: startsWith(matrix.target, 'windows-')
