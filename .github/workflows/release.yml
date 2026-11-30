@@ -139,7 +139,7 @@ jobs:
         env:
           GTK_PLUGIN_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.1.0-dev' }}
         run: |
-          python scripts/package.py --install-root "$PWD/dist/stage/ucrt64" \
+          python scripts/package.py --install-root "$PWD/dist/stage" \
             --target "${{ matrix.target }}" --version "$GTK_PLUGIN_VERSION" --output "$PWD/dist/release"
 
       - name: Package EDAX plugin on Unix
