@@ -43,7 +43,17 @@ def copy_gtk_runtime_data(prefix: pathlib.Path, package: pathlib.Path) -> None:
     ):
         source = prefix / relative
         if source.is_dir():
-            shutil.copytree(source, package / relative, dirs_exist_ok=True, symlinks=False)
+            shutil.copytree(source, package / relative, dirs_exist_ok=True, symlinks=True)
+
+
+def installed_file(install_root: pathlib.Path, relative_path: str) -> pathlib.Path:
+    expected = install_root / relative_path
+    if expected.is_file():
+        return expected
+    matches = list(install_root.rglob(pathlib.Path(relative_path).name))
+    if len(matches) == 1 and matches[0].is_file():
+        return matches[0]
+    raise FileNotFoundError(f"Could not find {relative_path} under {install_root}")
 
 
 def windows_dependencies(binary: pathlib.Path, destination: pathlib.Path) -> None:
@@ -135,7 +145,7 @@ def create_package(install_root: pathlib.Path, target: str, version: str, output
     shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", package / "licenses" / "THIRD_PARTY_NOTICES.md")
 
     if target.startswith("windows-"):
-        source = install_root / "bin" / "gtkwave.exe"
+        source = installed_file(install_root, "bin/gtkwave.exe")
         executable = package / "bin" / "gtkwave.exe"
         shutil.copy2(source, executable)
         windows_dependencies(executable, package / "bin")
@@ -143,7 +153,7 @@ def create_package(install_root: pathlib.Path, target: str, version: str, output
         for module in (package / "lib").rglob("*.dll"):
             windows_dependencies(module, package / "bin")
     elif target.startswith("linux-"):
-        source = install_root / "bin" / "gtkwave"
+        source = installed_file(install_root, "bin/gtkwave")
         executable = package / "bin" / "gtkwave"
         shutil.copy2(source, executable)
         executable.chmod(0o755)

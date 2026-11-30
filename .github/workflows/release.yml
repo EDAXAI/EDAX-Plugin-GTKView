@@ -62,6 +62,17 @@ jobs:
           sudo apt-get install -y gperf desktop-file-utils libgtk-3-dev libgtk-4-dev \
             libjudy-dev libgirepository1.0-dev libjson-glib-dev flex bison meson ninja-build
 
+      - name: Install current Meson on Unix
+        if: ${{ !startsWith(matrix.target, 'windows-') }}
+        run: |
+          python3 -m pip install --user --upgrade 'meson>=1.0'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install current Meson on Windows
+        if: startsWith(matrix.target, 'windows-')
+        shell: msys2 {0}
+        run: python -m pip install --upgrade 'meson>=1.0'
+
       - name: Install macOS build dependencies
         if: startsWith(matrix.target, 'macos-')
         run: |
@@ -71,16 +82,16 @@ jobs:
       - name: Configure Windows
         if: startsWith(matrix.target, 'windows-')
         shell: msys2 {0}
-        run: meson setup build thirdparty/gtkwave -Djudy=disabled -Dprefix=/ucrt64
+        run: python -m mesonbuild.mesonmain setup build thirdparty/gtkwave -Djudy=disabled -Dprefix=/ucrt64
 
       - name: Configure Linux
         if: startsWith(matrix.target, 'linux-')
-        run: meson setup build thirdparty/gtkwave -Djudy=disabled -Dprefix=/usr
+        run: python3 -m mesonbuild.mesonmain setup build thirdparty/gtkwave -Djudy=disabled -Dprefix=/usr
 
       - name: Configure macOS app bundle
         if: startsWith(matrix.target, 'macos-')
         run: >-
-          meson setup build
+          python3 -m mesonbuild.mesonmain setup build
           -Dbuild_macos_app=true -Dset_rpath=enabled -Dintrospection=false
           --prefix="$PWD/dist/stage/GTKWave.app"
           --datadir=Contents/Resources/share
@@ -93,33 +104,33 @@ jobs:
       - name: Build GTKWave on Windows
         if: startsWith(matrix.target, 'windows-')
         shell: msys2 {0}
-        run: meson compile -C build
+        run: python -m mesonbuild.mesonmain compile -C build
 
       - name: Build GTKWave on Unix
         if: ${{ !startsWith(matrix.target, 'windows-') }}
-        run: meson compile -C build
+        run: python3 -m mesonbuild.mesonmain compile -C build
 
       - name: Test GTKWave on Windows
         if: startsWith(matrix.target, 'windows-')
         shell: msys2 {0}
-        run: meson test -C build --print-errorlogs
+        run: python -m mesonbuild.mesonmain test -C build --print-errorlogs
 
       - name: Test GTKWave on Unix
         if: ${{ !startsWith(matrix.target, 'windows-') }}
-        run: meson test -C build --print-errorlogs
+        run: python3 -m mesonbuild.mesonmain test -C build --print-errorlogs
 
       - name: Install Windows bundle
         if: startsWith(matrix.target, 'windows-')
         shell: msys2 {0}
-        run: meson install -C build --destdir "$PWD/dist/stage"
+        run: python -m mesonbuild.mesonmain install -C build --destdir "$PWD/dist/stage"
 
       - name: Install Linux bundle
         if: startsWith(matrix.target, 'linux-')
-        run: DESTDIR="$PWD/dist/stage" meson install -C build
+        run: DESTDIR="$PWD/dist/stage" python3 -m mesonbuild.mesonmain install -C build
 
       - name: Install macOS bundle
         if: startsWith(matrix.target, 'macos-')
-        run: meson install -C build
+        run: python3 -m mesonbuild.mesonmain install -C build
 
       - name: Package EDAX plugin on Windows
         if: startsWith(matrix.target, 'windows-')
